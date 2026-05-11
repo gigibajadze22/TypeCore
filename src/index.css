@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #0f172a; /* მუქი ლურჯი ფონი */
+}
+
+* {
+  box-sizing: border-box;
+}
