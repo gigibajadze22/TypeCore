@@ -32,10 +32,25 @@ const App = () => {
   const [deathCount, setDeathCount] = useState(0);
   const [crazySDK, setCrazySDK] = useState(null);
   
-  // დამატებული ფუნქციონალი: აკონტროლებს გამოიყენა თუ არა მოთამაშემ რეკლამის შანსი
   const [hasUsedReward, setHasUsedReward] = useState(false);
 
   const TOTAL_STEPS = 40; 
+
+  // ბანერის მოთხოვნის ცალკე ფუნქცია ოპტიმიზაციისთვის
+  const requestGameBanner = useCallback(() => {
+    if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.banner) {
+      try {
+        window.CrazyGames.SDK.banner.requestBanner({
+          id: 'crazy-banner-container',
+          width: 320,
+          height: 50
+        });
+        console.log("Banner requested");
+      } catch (e) {
+        console.warn("Banner request failed", e);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const initSDK = async () => {
@@ -46,11 +61,8 @@ const App = () => {
           setCrazySDK(sdk);
           sdk.game.loadingStop(); 
           console.log("SDK Initialized");
-          sdk.banner.requestBanner({
-            id: 'crazy-banner-container',
-            width: 320,
-            height: 50
-          });
+          // პირველი ბანერის გამოძახება
+          requestGameBanner();
         } catch (e) {
           console.warn("SDK initialization skipped", e);
         }
@@ -60,7 +72,7 @@ const App = () => {
     const handleResize = () => setIsMobile(window.innerWidth < 1100);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [requestGameBanner]);
 
   const getNextWord = useCallback((currentSteps) => {
     let pool;
@@ -92,7 +104,6 @@ const App = () => {
 
   const startGame = () => {
     if (!targetName.trim()) return;
-    // ავტომატური რეკლამა მე-2 წაგებაზე (რომელიც არ ნულდება)
     if (deathCount >= 5 && crazySDK) {
       safePause();
       try {
@@ -101,10 +112,12 @@ const App = () => {
           adFinished: () => {
             safeContinue();
             setDeathCount(0);
+            requestGameBanner(); // ბანერის დაბრუნება Midroll-ის მერე
             actualStart();
           },
           adError: () => {
             safeContinue();
+            requestGameBanner();
             actualStart();
           }
         });
@@ -124,11 +137,10 @@ const App = () => {
     setTimeLeft(100);
     setCurrentWord(getNextWord(0));
     setUserInput('');
-    setHasUsedReward(false); // ახალი თამაშის დაწყებისას შანსი თავიდან ეძლევა
+    setHasUsedReward(false);
   };
 
   const watchAdToContinue = () => {
-    // ფუნქცია მუშაობს მხოლოდ იმ შემთხვევაში, თუ შანსი ჯერ არ გამოუყენებია
     if (crazySDK && !hasUsedReward) {
       safePause();
       try {
@@ -136,7 +148,8 @@ const App = () => {
           adStarted: () => console.log("Rewarded ad started"),
           adFinished: () => {
             safeContinue();
-            setHasUsedReward(true); // აითვალა შანსის გამოყენება
+            setHasUsedReward(true);
+            requestGameBanner(); // ბანერის დაბრუნება Rewarded-ის მერე
             const newSteps = Math.max(0, steps - 1);
             setSteps(newSteps);
             setGameState('PLAYING');
@@ -146,6 +159,7 @@ const App = () => {
           },
           adError: (error) => {
             safeContinue();
+            requestGameBanner();
             console.error("Ad failed", error);
             alert("Ad currently unavailable");
           }
@@ -249,10 +263,10 @@ const App = () => {
                </div>
                <div style={{ position: 'absolute', bottom: '15px', left: '50%', transform: 'translateX(-50%)', width: '300px', height: '100px' }}>
                   <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-                   {[...Array(TOTAL_STEPS)].map((_, i) => (
-                     <div key={i} style={{ position: 'absolute', bottom: i * 2.2, left: i * 6.5, width: '18px', height: '2.5px', background: i < steps ? '#38bdf8' : '#1e293b', boxShadow: i < steps ? '0 0 10px #38bdf8' : 'none' }} />
-                   ))}
-                   <motion.div animate={{ bottom: steps * 2.2, left: steps * 6.5 }} transition={{ type: 'spring', stiffness: 100 }} style={{ position: 'absolute', fontSize: '20px', zIndex: 5, transform: 'translateY(-10px)' }}>🏃‍♂️</motion.div>
+                    {[...Array(TOTAL_STEPS)].map((_, i) => (
+                      <div key={i} style={{ position: 'absolute', bottom: i * 2.2, left: i * 6.5, width: '18px', height: '2.5px', background: i < steps ? '#38bdf8' : '#1e293b', boxShadow: i < steps ? '0 0 10px #38bdf8' : 'none' }} />
+                    ))}
+                    <motion.div animate={{ bottom: steps * 2.2, left: steps * 6.5 }} transition={{ type: 'spring', stiffness: 100 }} style={{ position: 'absolute', fontSize: '20px', zIndex: 5, transform: 'translateY(-10px)' }}>🏃‍♂️</motion.div>
                   </div>
                </div>
             </div>
